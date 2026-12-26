@@ -4,8 +4,8 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
-		<PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
+		<PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+		<PackageReference Include="Serilog.Sinks.Debug" Version="3.0.0" />
 	</ItemGroup>
 	<ItemGroup>
 	  <ProjectReference Include="..\Mikoto.Config\Mikoto.Config.csproj" />
@@ -16,6 +16,6 @@
 	  <ProjectReference Include="..\Mikoto.Vndb\Mikoto.Vndb.csproj" />
 	</ItemGroup>
 	<ItemGroup>
-	  <PackageReference Update="Serilog" Version="4.4.2" />
+	  <PackageReference Update="Serilog" Version="4.4.0" />
 	</ItemGroup>
 </Project>

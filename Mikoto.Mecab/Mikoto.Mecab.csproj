@@ -9,7 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="Serilog" Version="4.4.2" />
+    <PackageReference Update="Serilog" Version="4.4.0" />
   </ItemGroup>
 
 </Project>
