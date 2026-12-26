@@ -106,7 +106,7 @@ public class ChatGPTTranslator : ITranslator
 
     private JsonObject GetRequestPayload(string sourceText, string desLang, string srcLang, bool streamMode = false)
     {
-        return new JsonObject
+        var payload = new JsonObject
         {
             ["model"] = openai_model,
             ["messages"] = new JsonArray
@@ -114,14 +114,19 @@ public class ChatGPTTranslator : ITranslator
             new JsonObject
             {
                 ["role"] = "system",
-                ["content"] = $"You are a professional translation engine. Translate from {srcLang} to {desLang}."
+                ["content"] = $"You are a professional translation engine. Translate from {srcLang} to {desLang}. Output only the translation."
             },
             new JsonObject { ["role"] = "user", ["content"] = sourceText }
         },
             ["stream"] = streamMode
         };
-    }
 
+        // 本地 Ollama：关闭思考
+        if (Uri.TryCreate(apiUrl, UriKind.Absolute, out var uri) && uri.IsLoopback)
+            payload["reasoning_effort"] = "none";
+
+        return payload;
+    }
     private void SetError(string message) => lastErrorMessage = message;
 
     private string? HandleUnknownError(string resp)
