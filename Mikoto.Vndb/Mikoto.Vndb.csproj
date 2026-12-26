@@ -2,5 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Mikoto.DataAccess\Mikoto.DataAccess.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Update="Serilog" Version="4.4.2" />
+  </ItemGroup>
 
 </Project>

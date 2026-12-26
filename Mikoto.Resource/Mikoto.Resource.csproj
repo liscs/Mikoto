@@ -1,5 +1,5 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Update="Serilog" Version="4.4.0" />
+    <PackageReference Update="Serilog" Version="4.4.2" />
   </ItemGroup>
 </Project>

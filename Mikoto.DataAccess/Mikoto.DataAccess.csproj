@@ -1,11 +1,15 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Data.SQLite" Version="11.0.0-preview.5.26302.115" />
+		<PackageReference Include="Microsoft.Data.SQLite" Version="11.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\Mikoto.ProcessInterop\Mikoto.ProcessInterop.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <PackageReference Update="Serilog" Version="4.4.2" />
 	</ItemGroup>
 
 

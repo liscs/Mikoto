@@ -2,10 +2,14 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.CognitiveServices.Speech">
-			<Version>1.50.0</Version>
+			<Version>1.53.2</Version>
 		</PackageReference>
-		<PackageReference Include="NAudio" Version="2.3.0" />
-		<PackageReference Include="System.Speech" Version="10.0.9" />
+		<PackageReference Include="NAudio" Version="3.4.0" />
+		<PackageReference Include="System.Speech" Version="11.0.1" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <PackageReference Update="Serilog" Version="4.4.2" />
 	</ItemGroup>
 
 </Project>
