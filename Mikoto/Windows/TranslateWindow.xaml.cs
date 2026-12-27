@@ -846,14 +846,19 @@ namespace Mikoto
             {
                 try
                 {
-                    Log.Information("[{Name}] 开始流式翻译请求...", selectedTranslator.DisplayName);
+                    Log.Debug("[{Name}] 开始流式翻译请求...", selectedTranslator.DisplayName);
 
                     // 每次开始前清空旧文本
                     Application.Current.Dispatcher.Invoke(() => controlToUpdate.Text = string.Empty);
                     fullResult = string.Empty;
-
+                    bool isFirstChunk = true;
                     await foreach (var chunk in selectedTranslator.StreamTranslateAsync(beforeString, App.Env.Context.GameInfo.DstLang, App.Env.Context.GameInfo.SrcLang))
                     {
+                        if (isFirstChunk)
+                        {
+                            isFirstChunk = false;
+                            Log.Debug("[{Name}] 流式翻译接收开始，耗时: {Elapsed}ms", selectedTranslator.DisplayName, watch.ElapsedMilliseconds);
+                        }
                         fullResult += chunk; // 累加结果供后续后处理和记录使用
 
                         // 实时更新 UI

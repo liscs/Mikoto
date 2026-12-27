@@ -5,7 +5,7 @@ public class TranslateHttpClient
     private static HttpClient? _httpClient;
     private static readonly Lock _syncLock = new();
     private static readonly DynamicProxy _dynamicProxy = new();
-    private static readonly TimeSpan _defaultTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan _defaultTimeout = TimeSpan.FromSeconds(60);
 
     public static HttpClient Instance
     {
