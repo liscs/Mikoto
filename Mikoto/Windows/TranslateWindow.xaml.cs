@@ -7,6 +7,7 @@ using Mikoto.Helpers.Graphics;
 using Mikoto.Mecab;
 using Mikoto.TextHook;
 using Mikoto.Translators;
+using Mikoto.Translators.Implementations;
 using Mikoto.Translators.Interfaces;
 using Mikoto.TransOptimization;
 using Mikoto.TTS;
@@ -167,6 +168,18 @@ namespace Mikoto
                 {
                     Log.Information("{Desc} 初始化成功 → {Type}", desc, translator.GetType().Name);
                 }
+                
+                if (translator is ChatGPTTranslator chat)
+                {
+                    chat.SetGlossary(
+                        () => App.Env.Context.GameInfo.Glossary ??= new(),
+                        terms =>
+                        {
+                            App.Env.Context.GameInfo.Glossary = terms;
+                            App.Env.GameInfoService.SaveGameInfo(App.Env.Context.GameInfo);
+                        });
+                }
+
                 return translator;
             }
             catch (Exception ex)

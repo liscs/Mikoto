@@ -2,6 +2,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" 
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <sys:String x:Key="API_testCase">「こんあに人を好きになったことは、なかったよ」</sys:String>
+    <sys:String x:Key="API_testCase">「こんなに人を好きになったことは、なかったよ」</sys:String>
 
 </ResourceDictionary>

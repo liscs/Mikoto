@@ -68,5 +68,10 @@
         public string MisakaHookCode { get; set; } = string.Empty;
 
         public DateTime LastPlayAt { get; set; }
+
+        /// <summary>
+        /// 术语表（原文 → 译名）
+        /// </summary>
+        public Dictionary<string, string> Glossary { get; set; } = new();
     }
 }

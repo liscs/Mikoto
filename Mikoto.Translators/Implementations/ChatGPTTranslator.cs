@@ -19,12 +19,22 @@ public class ChatGPTTranslator : ITranslator
     public static readonly string BILL_URL = "https://platform.openai.com/account/usage";
     public static readonly string DOCUMENT_URL = "https://platform.openai.com/docs/introduction/overview";
 
+    // 上下文上限：最多保留的句数，以及原文+译文的总字符数
+    private const int MaxContextEntries = 10;
+    private const int MaxContextChars = 2000;
+
     private readonly string openai_model = "gpt-4o-mini";
 
     private readonly HttpClient _httpClient;
     private readonly string apiKey;
     private readonly string apiUrl;
     private string lastErrorMessage = string.Empty;
+
+    private readonly object _historyLock = new();
+    private readonly List<(string Source, string Translation)> _history = new();
+    private string _historyDirection = string.Empty;
+
+    private Glossary _glossary = CreateTemporaryGlossary();
 
     public string DisplayName { get; private set; }
 
@@ -37,6 +47,53 @@ public class ChatGPTTranslator : ITranslator
         apiUrl = url;
         openai_model = model;
         _httpClient = instance;
+    }
+
+    /// <summary>清空上下文，例如切换游戏、读档或跳转场景时调用</summary>
+    public void ClearContext()
+    {
+        lock (_historyLock)
+        {
+            _history.Clear();
+        }
+    }
+
+    /// <summary>切换游戏时调用：load 读取该游戏的术语表，save 写回并保存</summary>
+    public void SetGlossary(Func<Dictionary<string, string>> load, Action<Dictionary<string, string>> save)
+    {
+        _glossary = new Glossary(load, save);
+        ClearContext();
+    }
+
+    // 没有指定游戏时，术语只保存在内存里
+    private static Glossary CreateTemporaryGlossary()
+    {
+        var terms = new Dictionary<string, string>();
+        return new Glossary(() => terms, updated => terms = updated);
+    }
+
+    // 供术语提取使用的普通请求，出错时不影响翻译的错误信息
+    private async Task<string?> CompleteAsync(string system, string user)
+    {
+        var messages = new JsonArray();
+        messages.Add((JsonNode)CreateMessage("system", system));
+        messages.Add((JsonNode)CreateMessage("user", user));
+        var payload = CreatePayload(messages, false);
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, apiUrl);
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+        req.Content = new StringContent(payload.ToJsonString(TranslatorJsonContext.AotSafeContext.Options), Encoding.UTF8, "application/json");
+
+        using var response = await _httpClient.SendAsync(req);
+        if (!response.IsSuccessStatusCode)
+        {
+            Log.Warning("术语提取请求失败: {Status}", response.StatusCode);
+            return null;
+        }
+
+        string body = await response.Content.ReadAsStringAsync();
+        var info = JsonSerializer.Deserialize<ChatResponse>(body, TranslatorJsonContext.AotSafeContext.ChatResponse);
+        return info.choices?.FirstOrDefault().message.content;
     }
 
     public async Task<string?> TranslateAsync(string sourceText, string desLang, string srcLang)
@@ -80,7 +137,10 @@ public class ChatGPTTranslator : ITranslator
             {
                 var msg = info.choices?.FirstOrDefault().message.content;
                 if (!string.IsNullOrEmpty(msg))
+                {
+                    AddToHistory(sourceText, msg, desLang, srcLang);
                     return msg;
+                }
 
                 return HandleUnknownError(respString);
             }
@@ -106,18 +166,47 @@ public class ChatGPTTranslator : ITranslator
 
     private JsonObject GetRequestPayload(string sourceText, string desLang, string srcLang, bool streamMode = false)
     {
+        var messages = new JsonArray();
+        messages.Add((JsonNode)CreateMessage("system",
+            $"You are a professional translation engine. Translate from {srcLang} to {desLang}. " +
+            "Earlier turns are previous lines from the same work. Use them only as context to keep names, terms, pronouns and tone consistent. " +
+            "Translate only the latest user message. Output only the translation."));
+
+        // 历史以多轮对话的形式放在当前句之前
+        lock (_historyLock)
+        {
+            if (_historyDirection == GetDirection(desLang, srcLang))
+            {
+                foreach (var (source, translation) in _history)
+                {
+                    // 重新翻译同一句时，不把它的旧译文带进去
+                    if (source == sourceText) continue;
+
+                    messages.Add((JsonNode)CreateMessage("user", source));
+                    messages.Add((JsonNode)CreateMessage("assistant", translation));
+                }
+            }
+        }
+
+        messages.Add((JsonNode)CreateMessage("user", sourceText));
+
+        Log.Debug("携带上下文 {Count} 句", (messages.Count - 2) / 2);
+
+        // 只附上当前句和上下文里出现过的术语
+        string allText = string.Join("\n", messages.Skip(1)
+            .Where(m => (string?)m!["role"] == "user")
+            .Select(m => (string?)m!["content"]));
+        messages[0]!["content"] = (string?)messages[0]!["content"] + _glossary.BuildPrompt(allText);
+
+        return CreatePayload(messages, streamMode);
+    }
+
+    private JsonObject CreatePayload(JsonArray messages, bool streamMode)
+    {
         var payload = new JsonObject
         {
             ["model"] = openai_model,
-            ["messages"] = new JsonArray
-        {
-            new JsonObject
-            {
-                ["role"] = "system",
-                ["content"] = $"You are a professional translation engine. Translate from {srcLang} to {desLang}. Output only the translation."
-            },
-            new JsonObject { ["role"] = "user", ["content"] = sourceText }
-        },
+            ["messages"] = messages,
             ["stream"] = streamMode
         };
 
@@ -127,6 +216,40 @@ public class ChatGPTTranslator : ITranslator
 
         return payload;
     }
+
+    private static JsonObject CreateMessage(string role, string content) =>
+        new() { ["role"] = role, ["content"] = content };
+
+    private static string GetDirection(string desLang, string srcLang) => $"{srcLang}>{desLang}";
+
+    private void AddToHistory(string source, string translation, string desLang, string srcLang)
+    {
+        _glossary.Observe(source, translation, desLang, CompleteAsync);
+
+        lock (_historyLock)
+        {
+            // 语言方向变了，旧上下文作废
+            string direction = GetDirection(desLang, srcLang);
+            if (_historyDirection != direction)
+            {
+                _history.Clear();
+                _historyDirection = direction;
+            }
+
+            // 同一句只保留最新的译文
+            _history.RemoveAll(h => h.Source == source);
+            _history.Add((source, translation));
+
+            // 超出上限时从最旧的开始丢弃
+            while (_history.Count > 0 &&
+                   (_history.Count > MaxContextEntries ||
+                    _history.Sum(h => h.Source.Length + h.Translation.Length) > MaxContextChars))
+            {
+                _history.RemoveAt(0);
+            }
+        }
+    }
+
     private void SetError(string message) => lastErrorMessage = message;
 
     private string? HandleUnknownError(string resp)
@@ -182,6 +305,9 @@ public class ChatGPTTranslator : ITranslator
         // 显式指定枚举器的读取行为
         using var reader = new StreamReader(stream);
 
+        // 拼出完整译文，用于写入上下文
+        var fullTranslation = new StringBuilder();
+
         while (!token.IsCancellationRequested)
         {
             var line = await reader.ReadLineAsync(token);
@@ -200,11 +326,19 @@ public class ChatGPTTranslator : ITranslator
 
                 if (data == "[DONE]")
                 {
-                    yield break;
+                    break;
                 }
 
-                yield return GetContentFromStreamResponse(data);
+                var content = GetContentFromStreamResponse(data);
+                fullTranslation.Append(content);
+                yield return content;
             }
+        }
+
+        // 被取消的半截译文不写入上下文
+        if (!token.IsCancellationRequested && fullTranslation.Length > 0)
+        {
+            AddToHistory(sourceText, fullTranslation.ToString(), desLang, srcLang);
         }
     }
 
