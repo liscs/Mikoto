@@ -28,6 +28,9 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y
 
+      - name: Build installer x64
+        run: iscc.exe "/DRuntime=x64" installer.iss
+
       - name: List generated setup files
         run: dir Publish
       # ---------------- Upload Release ----------------
