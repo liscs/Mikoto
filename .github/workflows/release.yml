@@ -9,7 +9,7 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      dotnet_version: '10.x.x'
+      dotnet_version: '11.x.x'
 
     steps:
       - name: Checkout source
