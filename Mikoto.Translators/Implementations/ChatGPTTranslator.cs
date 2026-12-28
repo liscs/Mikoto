@@ -301,8 +301,12 @@ public class ChatGPTTranslator : ITranslator
         // 使用 ResponseHeadersRead 避免预加载整个响应体到内存
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
 
-        // 抛出非成功状态码异常（如 401, 500 等）
-        response.EnsureSuccessStatusCode();
+        // 失败时先记录 API 返回的错误信息，再抛出异常（如 401, 500 等）
+        if (!response.IsSuccessStatusCode)
+        {
+            HandleApiError(await response.Content.ReadAsStringAsync(token));
+            throw new HttpRequestException(lastErrorMessage, null, response.StatusCode);
+        }
 
         using var stream = await response.Content.ReadAsStreamAsync(token);
         // 显式指定枚举器的读取行为
