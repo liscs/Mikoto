@@ -1,6 +1,5 @@
 ﻿using Mikoto.Translators.Interfaces;
 using Serilog;
-using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +16,7 @@ public class ChatGPTTranslator : ITranslator
 {
     public static readonly string SIGN_UP_URL = "https://platform.openai.com";
     public static readonly string BILL_URL = "https://platform.openai.com/account/usage";
-    public static readonly string DOCUMENT_URL = "https://platform.openai.com/docs/introduction/overview";
+    public static readonly string DOCUMENT_URL = "https://platform.openai.com/docs";
 
     // 上下文上限：最多保留的句数，以及原文+译文的总字符数
     private const int MaxContextEntries = 10;
@@ -72,6 +71,20 @@ public class ChatGPTTranslator : ITranslator
         return new Glossary(() => terms, updated => terms = updated);
     }
 
+    // 所有请求统一在这里构造
+    private HttpRequestMessage CreateRequest(JsonObject payload)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, apiUrl)
+        {
+            Content = new StringContent(
+                payload.ToJsonString(TranslatorJsonContext.AotSafeContext.Options),
+                Encoding.UTF8,
+                "application/json")
+        };
+        request.Headers.Authorization = new("Bearer", apiKey);
+        return request;
+    }
+
     // 供术语提取使用的普通请求，出错时不影响翻译的错误信息
     private async Task<string?> CompleteAsync(string system, string user)
     {
@@ -80,9 +93,7 @@ public class ChatGPTTranslator : ITranslator
         messages.Add((JsonNode)CreateMessage("user", user));
         var payload = CreatePayload(messages, false);
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, apiUrl);
-        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-        req.Content = new StringContent(payload.ToJsonString(TranslatorJsonContext.AotSafeContext.Options), Encoding.UTF8, "application/json");
+        using var req = CreateRequest(payload);
 
         using var response = await _httpClient.SendAsync(req);
         if (!response.IsSuccessStatusCode)
@@ -114,13 +125,9 @@ public class ChatGPTTranslator : ITranslator
 
         var requestPayload = GetRequestPayload(sourceText, desLang, srcLang);
 
-        string jsonParam = requestPayload.ToJsonString(TranslatorJsonContext.AotSafeContext.Options);
-
         try
         {
-            var req = new HttpRequestMessage(HttpMethod.Post, apiUrl);
-            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-            req.Content = new StringContent(jsonParam, Encoding.UTF8, "application/json");
+            using var req = CreateRequest(requestPayload);
 
             using HttpResponseMessage response = await _httpClient.SendAsync(req);
 
@@ -290,11 +297,7 @@ public class ChatGPTTranslator : ITranslator
     {
         var payload = GetRequestPayload(sourceText, desLang, srcLang, true);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, apiUrl)
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new("Bearer", apiKey);
+        using var request = CreateRequest(payload);
         // 使用 ResponseHeadersRead 避免预加载整个响应体到内存
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
 
