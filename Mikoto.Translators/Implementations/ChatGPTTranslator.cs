@@ -41,7 +41,7 @@ public class ChatGPTTranslator : ITranslator
 
     public ChatGPTTranslator(string displayName, string apiKey, string url, string model, HttpClient instance)
     {
-        DisplayName = displayName;
+        DisplayName = displayName + " (" + model + ")";
         this.apiKey = apiKey;
         apiUrl = url;
         openai_model = model;

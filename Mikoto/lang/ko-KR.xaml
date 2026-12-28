@@ -22,7 +22,7 @@
   <sys:String x:Key="TTSGeneralSettingsPage_Azure">AzureTTS</sys:String>
   <sys:String x:Key="SettingsMenu_AzureTTS">AzureTTS</sys:String>
   <sys:String x:Key="AzureTransSettingsPage_Introduce">Azure 번역 소개</sys:String>
-  <sys:String x:Key="ChatGPTTranslator">채팅GPT</sys:String>
+    <sys:String x:Key="ChatGPTTranslator">AI</sys:String>
   <sys:String x:Key="ChatGPTTransSettingsPage_apiUrl">ChatGPT API URL</sys:String>
   <sys:String x:Key="ChatGPTTransSettingsPage_secretKey">ChatGPT API 키</sys:String>
   <sys:String x:Key="SettingsMenu_TranslatorSettings_ChatGPT">ChatGPT</sys:String>

@@ -394,7 +394,7 @@
     <sys:String x:Key="BaiduTranslator">百度翻譯</sys:String>
     <sys:String x:Key="GoogleCloudTranslator">Google Cloud Translation V2</sys:String>
     <sys:String x:Key="CaiyunTranslator">彩雲小譯</sys:String>
-    <sys:String x:Key="ChatGPTTranslator">ChatGPT</sys:String>
+    <sys:String x:Key="ChatGPTTranslator">AI</sys:String>
     <sys:String x:Key="DeepLTranslator">DeepL</sys:String>
     <sys:String x:Key="DreyeTranslator">譯典通</sys:String>
     <sys:String x:Key="GoogleCNTranslator">谷歌翻譯(公共介面)</sys:String>
