@@ -13,6 +13,7 @@ using Mikoto.Translators.Implementations;
 using Serilog;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace Mikoto.Core.ViewModels;
 
@@ -143,25 +144,59 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
                         return; // 提前退出
                     }
 
-                    // 3. 执行异步翻译
-                    string? result = await translator.TranslateAsync(preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang);
-                    sw.Stop();
-
-                    Env.MainThreadService.RunOnMainThread(() =>
+                    if (translator.IsStreamSupported)
                     {
-                        item.IsLoading = false;
-                        if (result != null)
+                        var builder = new StringBuilder();
+
+                        // 清掉上一句的译文
+                        Env.MainThreadService.RunOnMainThread(() => item.ResultText = string.Empty);
+
+                        await foreach (var chunk in translator.StreamTranslateAsync(
+                            preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang))
                         {
-                            item.ResultText = result;
-                            Log.Debug("[{Name}] 耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                            if (string.IsNullOrEmpty(chunk)) continue;
+
+                            builder.Append(chunk);
+                            string snapshot = builder.ToString(); // 在当前线程取快照
+
+                            Env.MainThreadService.RunOnMainThread(() =>
+                            {
+                                item.ResultText = snapshot;
+                            });
                         }
-                        else
+                        sw.Stop();
+
+                        Env.MainThreadService.RunOnMainThread(() =>
                         {
-                            // 使用 ?. 确保 translator 不为空，或者直接复用上面已经校验过的变量
-                            item.ErrorMessage = translator?.GetLastError() ?? "未知错误";
-                            Log.Warning("[{Name}] 失败: {Err}", item.TranslatorDisplayName, item.ErrorMessage);
-                        }
-                    });
+                            item.IsLoading = false;
+                            if (builder.Length == 0)
+                                item.ErrorMessage = translator.GetLastError() ?? "未知错误";
+                        });
+                        Log.Debug("[{Name}] 流式耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                    }
+                    else
+                    {
+                        // 3. 执行异步翻译
+                        string? result = await translator.TranslateAsync(preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang);
+                        sw.Stop();
+
+                        Env.MainThreadService.RunOnMainThread(() =>
+                        {
+                            item.IsLoading = false;
+                            if (result != null)
+                            {
+                                item.ResultText = result;
+                                Log.Debug("[{Name}] 耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                            }
+                            else
+                            {
+                                // 使用 ?. 确保 translator 不为空，或者直接复用上面已经校验过的变量
+                                item.ErrorMessage = translator?.GetLastError() ?? "未知错误";
+                                Log.Warning("[{Name}] 失败: {Err}", item.TranslatorDisplayName, item.ErrorMessage);
+                            }
+                        });
+                    }
+
                 }
                 catch (Exception ex)
                 {
