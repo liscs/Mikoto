@@ -9,6 +9,7 @@ using Mikoto.Helpers.Text;
 using Mikoto.ProcessInterop;
 using Mikoto.TextHook;
 using Mikoto.Translators;
+using Mikoto.Translators.Implementations;
 using Serilog;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -129,13 +130,11 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
                 var sw = Stopwatch.StartNew();
                 try
                 {
-                    // 1. 获取翻译器实例
-                    var translator = TranslatorCommon.TranslatorFactory.GetTranslator(item.TranslatorName, Env.AppSettings, Env.ResourceService.Get(item.TranslatorName));
+                    Translators.Interfaces.ITranslator? translator = GetTranslator(item);
 
                     // 2. 检查翻译器是否获取成功
                     if (translator == null)
                     {
-                        Log.Warning("无法创建翻译器实例: {Name}", item.TranslatorName);
                         Env.MainThreadService.RunOnMainThread(() =>
                         {
                             item.IsLoading = false;
@@ -174,6 +173,34 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
             // 同时运行所有翻译，不阻塞 Hook 接收
             await Task.WhenAll(tasks);
         });
+    }
+
+    private readonly Dictionary<string, Translators.Interfaces.ITranslator> _translatorCache = new();
+    private Translators.Interfaces.ITranslator? GetTranslator(TranslationResult item)
+    {
+        // 1. 获取翻译器实例
+        if (!_translatorCache.TryGetValue(item.TranslatorName, out Translators.Interfaces.ITranslator? translator))
+        {
+            translator = TranslatorCommon.TranslatorFactory.GetTranslator(item.TranslatorName, Env.AppSettings, Env.ResourceService.Get(item.TranslatorName));
+            if (translator == null)
+            {
+                Log.Warning("无法创建翻译器实例: {Name}", item.TranslatorName);
+                return null;
+            }
+
+            if (translator is ChatGPTTranslator chat)
+            {
+                chat.SetGlossary(
+                    () => CurrentGame.Glossary ??= [],
+                    terms =>
+                    {
+                        CurrentGame.Glossary = terms;
+                        Env.GameInfoService.SaveGameInfo(CurrentGame);
+                    });
+            }
+            _translatorCache[item.TranslatorName] = translator;
+        }
+        return translator;
     }
 
     private CancellationTokenSource? _notificationTokenSource;
