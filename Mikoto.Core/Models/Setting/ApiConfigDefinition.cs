@@ -13,10 +13,10 @@ public class ApiConfigDefinition
     public ApiFieldDefinition? Model { get; set; }
 
     // 相关链接
-    public string? ApplyUrl { get; set; }
-    public string? DocUrl { get; set; }
-    public string? BillingUrl { get; set; }
-    public string? LangCodeUrl { get; set; }
+    public Uri? ApplyUrl { get; set; }
+    public Uri? DocUrl { get; set; }
+    public Uri? BillingUrl { get; set; }
+    public Uri? LangCodeUrl { get; set; }
 
     // 翻译器工厂方法
     public required Func<ITranslator> ConstructeTranslator { get; set; }

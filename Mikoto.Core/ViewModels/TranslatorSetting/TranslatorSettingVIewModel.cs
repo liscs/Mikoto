@@ -38,9 +38,9 @@ public partial class TranslatorSettingViewModel(IAppEnvironment env) : Observabl
                 Title = "Key",
                 Value = env.AppSettings.GoogleSecretKey,
             },
-            ApplyUrl = GoogleCloudTranslator.GetUrl_API(),
-            DocUrl = GoogleCloudTranslator.GetUrl_Doc(),
-            BillingUrl = GoogleCloudTranslator.GetUrl_Bill(),
+            ApplyUrl = new Uri(GoogleCloudTranslator.GetUrl_API()),
+            DocUrl = new Uri(GoogleCloudTranslator.GetUrl_Doc()),
+            BillingUrl = new Uri(GoogleCloudTranslator.GetUrl_Bill()),
             ConstructeTranslator = () =>
             {
                 return new GoogleCloudTranslator(env.ResourceService.Get(nameof(GoogleCloudTranslator)), env.AppSettings.GoogleSecretKey, TranslateHttpClient.Instance);
@@ -72,9 +72,9 @@ public partial class TranslatorSettingViewModel(IAppEnvironment env) : Observabl
                 Title = env.ResourceService.Get("ChatGPTTransSettingsPage_apiModel"),
                 Value = env.AppSettings.ChatGPTapiModel,
             },
-            ApplyUrl = ChatGPTTranslator.GetUrl_API(),
-            DocUrl = ChatGPTTranslator.GetUrl_Doc(),
-            BillingUrl = ChatGPTTranslator.GetUrl_Bill(),
+            ApplyUrl = new Uri(ChatGPTTranslator.GetUrl_API()),
+            DocUrl = new Uri(ChatGPTTranslator.GetUrl_Doc()),
+            BillingUrl = new Uri(ChatGPTTranslator.GetUrl_Bill()),
             ConstructeTranslator = () =>
             {
                 return new ChatGPTTranslator(env.ResourceService.Get(nameof(ChatGPTTranslator)), env.AppSettings.ChatGPTapiKey, env.AppSettings.ChatGPTapiUrl, env.AppSettings.ChatGPTapiModel, TranslateHttpClient.Instance);

@@ -73,25 +73,25 @@
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right">
-            <Button Content="申请地址"
+            <HyperlinkButton Content="申请地址"
                     Visibility="{x:Bind ViewModel.ApplyVisible, Converter={StaticResource MyBoolToVisibilityConverter}, Mode=OneWay}"
                     Margin="4"
-                    Click="ApplyBtn_Click" />
+                    NavigateUri="{x:Bind ViewModel.Definition.ApplyUrl}"/>
 
-            <Button Content="语言代码"
+            <HyperlinkButton Content="语言代码"
                     Visibility="{x:Bind ViewModel.LangCodeVisible, Converter={StaticResource MyBoolToVisibilityConverter}, Mode=OneWay}"
                     Margin="4"
-                    Click="LangCodeBtn_Click" />
+                    NavigateUri="{x:Bind ViewModel.Definition.LangCodeUrl}"/>
 
-            <Button Content="官方文档"
+            <HyperlinkButton Content="官方文档"
                     Visibility="{x:Bind ViewModel.DocVisible, Converter={StaticResource MyBoolToVisibilityConverter}, Mode=OneWay}"
                     Margin="4"
-                    Click="DocBtn_Click" />
+                    NavigateUri="{x:Bind ViewModel.Definition.DocUrl}" />
 
-            <Button Content="计费说明"
+            <HyperlinkButton Content="计费说明"
                     Visibility="{x:Bind ViewModel.BillVisible, Converter={StaticResource MyBoolToVisibilityConverter}, Mode=OneWay}"
                     Margin="4"
-                    Click="BillingBtn_Click" />
+                    NavigateUri="{x:Bind ViewModel.Definition.BillingUrl}" />
         </StackPanel>
 
     </StackPanel>

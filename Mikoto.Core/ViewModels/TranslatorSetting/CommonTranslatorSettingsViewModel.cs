@@ -22,16 +22,16 @@ public partial class CommonTranslatorSettingsViewModel(ApiConfigDefinition def) 
     }
 
 
-    public bool LangCodeVisible => !string.IsNullOrWhiteSpace(Definition.LangCodeUrl);
+    public bool LangCodeVisible => Definition.LangCodeUrl != null;
 
 
-    public bool DocVisible => !string.IsNullOrWhiteSpace(Definition.DocUrl);
+    public bool DocVisible => Definition.DocUrl != null;
 
 
-    public bool BillVisible => !string.IsNullOrWhiteSpace(Definition.BillingUrl);
+    public bool BillVisible => Definition.BillingUrl != null;
 
-    public bool DescriptionVisible => !string.IsNullOrWhiteSpace(Definition.Introduce);
+    public bool DescriptionVisible => Definition.Introduce != null;
 
-    public bool ApplyVisible => !string.IsNullOrWhiteSpace(Definition.ApplyUrl);
+    public bool ApplyVisible => Definition.ApplyUrl != null;
 
 }

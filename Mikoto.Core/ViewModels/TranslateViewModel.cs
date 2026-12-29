@@ -9,9 +9,11 @@ using Mikoto.Helpers.Text;
 using Mikoto.ProcessInterop;
 using Mikoto.TextHook;
 using Mikoto.Translators;
+using Mikoto.Translators.Implementations;
 using Serilog;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace Mikoto.Core.ViewModels;
 
@@ -129,13 +131,11 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
                 var sw = Stopwatch.StartNew();
                 try
                 {
-                    // 1. 获取翻译器实例
-                    var translator = TranslatorCommon.TranslatorFactory.GetTranslator(item.TranslatorName, Env.AppSettings, Env.ResourceService.Get(item.TranslatorName));
+                    Translators.Interfaces.ITranslator? translator = GetTranslator(item);
 
                     // 2. 检查翻译器是否获取成功
                     if (translator == null)
                     {
-                        Log.Warning("无法创建翻译器实例: {Name}", item.TranslatorName);
                         Env.MainThreadService.RunOnMainThread(() =>
                         {
                             item.IsLoading = false;
@@ -144,25 +144,59 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
                         return; // 提前退出
                     }
 
-                    // 3. 执行异步翻译
-                    string? result = await translator.TranslateAsync(preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang);
-                    sw.Stop();
-
-                    Env.MainThreadService.RunOnMainThread(() =>
+                    if (translator.IsStreamSupported)
                     {
-                        item.IsLoading = false;
-                        if (result != null)
+                        var builder = new StringBuilder();
+
+                        // 清掉上一句的译文
+                        Env.MainThreadService.RunOnMainThread(() => item.ResultText = string.Empty);
+
+                        await foreach (var chunk in translator.StreamTranslateAsync(
+                            preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang))
                         {
-                            item.ResultText = result;
-                            Log.Debug("[{Name}] 耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                            if (string.IsNullOrEmpty(chunk)) continue;
+
+                            builder.Append(chunk);
+                            string snapshot = builder.ToString(); // 在当前线程取快照
+
+                            Env.MainThreadService.RunOnMainThread(() =>
+                            {
+                                item.ResultText = snapshot;
+                            });
                         }
-                        else
+                        sw.Stop();
+
+                        Env.MainThreadService.RunOnMainThread(() =>
                         {
-                            // 使用 ?. 确保 translator 不为空，或者直接复用上面已经校验过的变量
-                            item.ErrorMessage = translator?.GetLastError() ?? "未知错误";
-                            Log.Warning("[{Name}] 失败: {Err}", item.TranslatorDisplayName, item.ErrorMessage);
-                        }
-                    });
+                            item.IsLoading = false;
+                            if (builder.Length == 0)
+                                item.ErrorMessage = translator.GetLastError() ?? "未知错误";
+                        });
+                        Log.Debug("[{Name}] 流式耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                    }
+                    else
+                    {
+                        // 3. 执行异步翻译
+                        string? result = await translator.TranslateAsync(preProcessedText, CurrentGame.DstLang, CurrentGame.SrcLang);
+                        sw.Stop();
+
+                        Env.MainThreadService.RunOnMainThread(() =>
+                        {
+                            item.IsLoading = false;
+                            if (result != null)
+                            {
+                                item.ResultText = result;
+                                Log.Debug("[{Name}] 耗时: {Ms}ms", item.TranslatorDisplayName, sw.ElapsedMilliseconds);
+                            }
+                            else
+                            {
+                                // 使用 ?. 确保 translator 不为空，或者直接复用上面已经校验过的变量
+                                item.ErrorMessage = translator?.GetLastError() ?? "未知错误";
+                                Log.Warning("[{Name}] 失败: {Err}", item.TranslatorDisplayName, item.ErrorMessage);
+                            }
+                        });
+                    }
+
                 }
                 catch (Exception ex)
                 {
@@ -174,6 +208,34 @@ public partial class TranslateViewModel : ObservableObject, IDisposable
             // 同时运行所有翻译，不阻塞 Hook 接收
             await Task.WhenAll(tasks);
         });
+    }
+
+    private readonly Dictionary<string, Translators.Interfaces.ITranslator> _translatorCache = new();
+    private Translators.Interfaces.ITranslator? GetTranslator(TranslationResult item)
+    {
+        // 1. 获取翻译器实例
+        if (!_translatorCache.TryGetValue(item.TranslatorName, out Translators.Interfaces.ITranslator? translator))
+        {
+            translator = TranslatorCommon.TranslatorFactory.GetTranslator(item.TranslatorName, Env.AppSettings, Env.ResourceService.Get(item.TranslatorName));
+            if (translator == null)
+            {
+                Log.Warning("无法创建翻译器实例: {Name}", item.TranslatorName);
+                return null;
+            }
+
+            if (translator is ChatGPTTranslator chat)
+            {
+                chat.SetGlossary(
+                    () => CurrentGame.Glossary ??= [],
+                    terms =>
+                    {
+                        CurrentGame.Glossary = terms;
+                        Env.GameInfoService.SaveGameInfo(CurrentGame);
+                    });
+            }
+            _translatorCache[item.TranslatorName] = translator;
+        }
+        return translator;
     }
 
     private CancellationTokenSource? _notificationTokenSource;
